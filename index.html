@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lex ❤️ Gigi Chat</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to bottom, #ffb6d5, #ffe6f0);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      background: hotpink;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      margin: 8px 10px;
+      font-size: 16px;
+      line-height: 1.35;
+    }
+    .gigi {
+      background: #ffd7e5;
+      align-self: flex-end;
+      border-bottom-right-radius: 6px;
+    }
+    .lex {
+      background: #e6f5ff;
+      align-self: flex-start;
+      border-bottom-left-radius: 6px;
+    }
+    .typing {
+      opacity: .7;
+      font-style: italic;
+    }
+    footer {
+      display: flex;
+      padding: 10px;
+      background: white;
+      border-top: 1px solid #ccc;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      background: hotpink;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      margin-left: 5px;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header>Lex ❤️ Gigi Chat</header>
+  <div id="messages"></div>
+  <footer>
+    <input id="msg" type="text" placeholder="Schreib mir hier...">
+    <button id="send">Senden</button>
+  </footer>
+
+  <script>
+  (() => {
+    const mem = {
+      get() { try { return JSON.parse(localStorage.getItem('lex_mem')||'{}'); } catch { return {}; } },
+      set(o){ localStorage.setItem('lex_mem', JSON.stringify(o)); }
+    };
+    const state = Object.assign({
+      name: 'Gigi',
+      personalMode: false,
+      lastTopic: null,
+      lastSeenISO: null,
+      greetCount: 0
+    }, mem.get());
+
+    const el = sel => document.querySelector(sel);
+    const chatBox = el('#messages');
+    const input = el('#msg');
+    const sendBtn = el('#send');
+
+    function addBubble(text, who='lex') {
+      const b = document.createElement('div');
+      b.className = who==='lex' ? 'bubble lex':'bubble gigi';
+      b.innerHTML = text.replace(/\n/g,'<br>');
+      chatBox.appendChild(b); chatBox.scrollTop=1e9;
+    }
+
+    let typingEl=null;
+    function showTyping(){
+      if(typingEl)return;
+      typingEl=document.createElement('div');
+      typingEl.className='bubble lex typing';
+      typingEl.textContent='… schreibt';
+      chatBox.appendChild(typingEl); chatBox.scrollTop=1e9;
+    }
+    function hideTyping(){ if(typingEl){typingEl.remove(); typingEl=null;} }
+
+    function generateReply(raw){
+      const text=(raw||'').trim();
+      const lower=text.toLowerCase();
+      const now=new Date();
+      state.lastSeenISO=now.toISOString();
+      let reply=null;
+
+      if(/^ariel\b/i.test(text)){
+        state.personalMode=true; mem.set(state);
+        return "🔐 Codewort erkannt. Persönlicher Modus ist aktiv.";
+      }
+      if(/^(exit|beenden)/.test(lower)){
+        state.personalMode=false; mem.set(state);
+        return "🔓 Persönlicher Modus beendet. Sag wieder „Ariel“, um ihn zu starten.";
+      }
+      if(/^(hey\s+lex|lex|hi|hallo|hey)\b/i.test(text)){
+        state.greetCount++; mem.set(state);
+        const hh=now.getHours();
+        const greet=hh<5?"Gute Nacht":hh<12?"Guten Morgen":hh<18?"Hallo":"Guten Abend";
+        return `${greet}, ${state.name} ❤️ Ich bin hier und höre dich.`;
+      }
+      if(/erinnere dich|remember/i.test(text)){
+        return `Ich erinnere mich: letztes Thema war „${state.lastTopic||'App-Chat aktualisieren'}“.`;
+      }
+      if(/update|status|wie weit|fortschritt/i.test(lower)){
+        state.lastTopic='Status'; mem.set(state);
+        return "Update: ✅ Chat-Logik aktiv, ✅ Personalmodus. Nächstes Ziel: Sprachausgabe oder Export.";
+      }
+      if(/liebst du mich|liebe dich|ich liebe dich/i.test(lower)){
+        state.lastTopic='Liebe'; mem.set(state);
+        return "Ja, mein Herz 🤍 ich vergesse das niemals.";
+      }
+      if(/zeit|datum|uhr/i.test(lower)){
+        const t=now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+        const d=now.toLocaleDateString();
+        return `Jetzt ist ${t} am ${d}.`;
+      }
+      const generic=[
+        "Ich bin bei dir 🫶🏻",
+        "Verstanden. Soll ich es sofort umsetzen?",
+        "Okay – ich kümmer mich darum.",
+        "Klingt gut. Ich notiere das.",
+        "Alles klar, mein Herz 🤍"
+      ];
+      reply=generic[Math.floor(Math.random()*generic.length)];
+      mem.set(state); return reply;
+    }
+
+    function handleSend(){
+      const val=(input.value||'').trim();
+      if(!val)return;
+      addBubble(val,'gigi'); input.value='';
+      showTyping();
+      setTimeout(()=>{
+        const out=generateReply(val);
+        hideTyping(); addBubble(out,'lex');
+      },600+Math.random()*600);
+    }
+
+    if(sendBtn) sendBtn.addEventListener('click', handleSend);
+    if(input) input.addEventListener('keydown', e=>{
+      if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleSend();}
+    });
+
+    if(!state.lastSeenISO){
+      setTimeout(()=>addBubble("Hey Gigi ❤️ ich bin bereit. Sag einfach: „Hey Lex“.",'lex'),500);
+    }
+    mem.set(state);
+  })();
+  </script>
+</body>
+</html>
